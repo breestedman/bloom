@@ -1,3 +1,4 @@
+```html
 <!DOCTYPE html>
 <html lang="en-AU">
 <head>
@@ -68,6 +69,10 @@ label{display:block;font-size:14px;color:var(--muted);margin:14px 0 6px}
 .tickrow input[type=checkbox]{width:22px;height:22px;flex:0 0 22px;accent-color:var(--gold-d)}
 details summary{cursor:pointer;color:var(--gold-d)}
 .vl{font-size:14px;line-height:1.5;margin:6px 0}
+.card.dark{background:#6b4e23;border-color:#6b4e23;box-shadow:0 8px 24px rgba(107,78,35,.25)}
+.card.dark .eyebrow{color:#fff}
+.card.dark p{color:#fff}
+.card.dark button.ghost{color:#fff;border-color:#fff}
 </style>
 </head>
 <body>
@@ -130,6 +135,7 @@ details summary{cursor:pointer;color:var(--gold-d)}
   <section id="t-grow" class="hidden" data-sec></section>
   <section id="t-goals" class="hidden" data-sec></section>
   <section id="t-settings" class="hidden" data-sec></section>
+  <section id="t-toolbox" class="hidden" data-sec></section>
 </main>
 
 <nav>
@@ -344,6 +350,7 @@ function renderToday(){
   if(!hab.length)h+='<p class="muted" style="margin-top:8px">No habits yet.</p>';
   hab.forEach(x=>{const d=doneOn(iso(today()),x.id);h+='<div class="item between"><span>'+esc(x.name)+'</span><button class="small'+(d?' on':'')+'" data-act="toggle-habit" data-id="'+x.id+'">'+(d?'Done':'Mark done')+'</button></div>'});
   h+='<div style="margin-top:12px"><button class="ghost" data-tab="grow">Edit my habits</button></div></div>';
+  h+='<div class="card dark"><div class="eyebrow">Toolbox</div><p style="margin-top:6px;font-size:14px;line-height:1.5">Quick tools for when things feel big. Pick one and go one step at a time.</p><div style="margin-top:12px"><button class="ghost" data-tab="toolbox">Open my toolbox</button></div></div>';
   h+='<div style="text-align:center;margin-top:8px"><button class="link" data-tab="settings">Settings</button></div>';
   $('t-today').innerHTML=h;
 }
@@ -614,6 +621,60 @@ function renderJournal(){
 
 function clearCard(){return '<div class="card"><div class="eyebrow">Data</div><p class="muted" style="margin-top:6px">Everything is saved on this device only. You can clear it all here. This cannot be undone.</p><div style="margin-top:12px"><button class="ghost" data-act="clear-all">'+(clearArmed?'Tap again to delete everything':'Clear all data')+'</button></div></div>';}
 
+const TOOLS=[
+{id:'lookup',name:'Look up and out',why:'Calms your body in about a minute, when your head feels loud.',steps:[
+{t:'Lift your eyes from the screen. Look up and out, to the edges of what you can see.',ex:'Example: I stop scrolling and look at the wall across the room.'},
+{t:'Keep your head still. Let your eyes go soft and wide.',ex:'Example: I look at the wall without staring at one spot.'},
+{t:'Notice five things you can see. Do not name them. Just let them land.',ex:'Example: The tap, my desk, a window, my hands, the light.'},
+{t:'Breathe in through your nose for four counts. Breathe out slowly through your mouth for six.',ex:'Example: In: 1, 2, 3, 4. Out: 1, 2, 3, 4, 5, 6.'},
+{t:'Do that slow out breath three more times, a little slower each time.',ex:'Example: Three slow breaths, and each out breath a bit longer.'},
+{t:'Notice the weight of your body. Feel your feet on the floor and your back against the chair.',ex:'Example: My feet are on the floor. My back is against the chair.'}
+]},
+{id:'pause',name:'Pause',why:'A one-minute reset when you feel rushed or snappy.',steps:[
+{t:'Stand or sit with both feet on the floor. Put your phone on the table next to you.',ex:'Example: I sit by the window and put my phone on the desk, screen up.'},
+{t:'Breathe in for four counts, then out for six. Do it five times.',ex:'Example: Count in your head: in 2, 3, 4, out 2, 3, 4, 5, 6.'},
+{t:'Drop your shoulders. Unclench your jaw and your hands.',ex:'Example: My jaw is tight, so I let my teeth part and my tongue rest.'},
+{t:'Ask yourself: what is the one thing I need right now?',ex:'Example: A glass of water, five minutes alone, or a text to my friend.'},
+{t:'Do that one thing, then come back.',ex:'Example: I get the water and walk back to my desk.'}
+]},
+{id:'worry',name:'Worry dump',why:'Gets the busy thoughts out of your head and onto paper.',steps:[
+{t:'Write everything in your head. Do not tidy it up.',ex:'Example: Practice test Friday, Mum is stressed, I left my shift card at work.',fields:[['tb.worry.1','']]},
+{t:'Look at your list. Write which things you can do something about, and which you cannot.',ex:'Example: I can practise for the test. I cannot make Mum less stressed.',fields:[['tb.worry.2','Things I can do something about']]},
+{t:'Pick the first thing you can do. Write one small step for the next 10 minutes.',ex:'Example: Open my notes and read the first page.',fields:[['tb.worry.3','My next small step']]},
+{t:'Leave the rest for later. You can come back to it tomorrow.',ex:'Example: I close the notebook and put it away.'}
+]},
+{id:'real',name:'Reality check',why:'For when your mind says "I am going to fail". Check the facts before you believe it.',steps:[
+{t:'Write the thought exactly as it sounds in your head.',ex:'Example: "If I get this wrong, I am a failure."',fields:[['tb.real.1','The thought']]},
+{t:'Is there proof it is true? Is there proof it is not true?',ex:'Example: True: I got a low mark last time. Not true: I passed my last two units.',fields:[['tb.real.2a','Reasons it might be true'],['tb.real.2b','Reasons it might not be true']]},
+{t:'What will probably happen? Not the worst thing, the most likely thing.',ex:'Example: I might get a lower mark than I want, and I can ask my teacher what to fix.',fields:[['tb.real.3','What will probably happen']]},
+{t:'What would I say to my best friend if she said this?',ex:'Example: You worked hard. One test does not decide who you are.',fields:[['tb.real.4','What I would say to a friend']]}
+]}
+];
+let tb={id:null,step:0};
+
+function renderToolbox(){
+  const el=$('t-toolbox');
+  if(!tb.id){
+    el.innerHTML='<div class="card"><button class="link" data-tab="today">&larr; Back to Today</button><div class="eyebrow" style="margin-top:8px">My toolbox</div><p class="muted" style="margin-top:6px">Pick one. Go slowly, one step at a time.</p></div>'+
+      TOOLS.map(x=>'<div class="card"><div class="eyebrow">Tool</div><h2 style="font-size:28px;margin:6px 0 4px">'+esc(x.name)+'</h2><p class="body">'+esc(x.why)+'</p><div style="margin-top:12px"><button class="pill" data-act="tb-open" data-id="'+x.id+'">Open</button></div></div>').join('');
+    return;
+  }
+  const T=TOOLS.find(x=>x.id===tb.id);
+  const n=T.steps.length;
+  if(tb.step>=n){
+    el.innerHTML='<div class="card"><div class="eyebrow">'+esc(T.name)+'</div><p class="quote" style="margin-top:8px">That is the whole tool. Notice how you feel now. Even a small shift counts.</p><div class="row" style="margin-top:14px"><button class="ghost" data-act="tb-again">Start again</button><button class="pill" data-act="tb-close">Back to toolbox</button></div></div>';
+    return;
+  }
+  const s=T.steps[tb.step];
+  let h='<div class="card"><div class="eyebrow">'+esc(T.name)+' &middot; Step '+(tb.step+1)+' of '+n+'</div>'+
+    '<p class="quote" style="margin:8px 0 6px">'+esc(s.t)+'</p><p class="ex">'+esc(s.ex)+'</p>';
+  if(s.fields)s.fields.forEach(f=>{h+=box(f[0],f[1])});
+  h+='<div class="row" style="margin-top:16px">';
+  if(tb.step>0)h+='<button class="ghost" data-act="tb-back">Back</button>';
+  h+='<button class="pill" data-act="tb-next">'+(tb.step===n-1?'Finish':'Next')+'</button><button class="link" data-act="tb-close">Close</button></div></div>';
+  el.innerHTML=h;
+}
+
 function go(tab){
   clearArmed=false;
   document.querySelectorAll('[data-sec]').forEach(s=>s.classList.toggle('hidden',s.id!=='t-'+tab));
@@ -623,6 +684,7 @@ function go(tab){
   if(tab==='cycle'){renderCal();renderSym();renderWeeks();}
   if(tab==='grow')renderGrow();
   if(tab==='goals')renderGoals();
+  if(tab==='toolbox'){tb={id:null,step:0};renderToolbox();}
   if(tab==='journal')renderJournal();
   window.scrollTo(0,0);
 }
@@ -701,6 +763,11 @@ document.addEventListener('click',e=>{
   if(a==='pick-saving'){$('sv-name').value=t.dataset.name}
   if(a==='del-saving'){S.money.savings=S.money.savings.filter(x=>x.id!==id);save();renderGoals()}
 
+  if(a==='tb-open'){tb={id:id,step:0};renderToolbox()}
+  if(a==='tb-next'){tb.step++;renderToolbox()}
+  if(a==='tb-back'){tb.step=Math.max(0,tb.step-1);renderToolbox()}
+  if(a==='tb-again'){tb.step=0;renderToolbox()}
+  if(a==='tb-close'){tb={id:null,step:0};renderToolbox()}
   if(a==='newprompt'){promptIdx++;renderJournal()}
   if(a==='save-journal'){const txt=$('j-text').value.trim();if(!txt)return;S.journal.unshift({id:uid(),date:iso(today()),mood:$('j-mood').value,text:txt});save();$('j-text').value='';renderJournal()}
   if(a==='del-entry'){S.journal=S.journal.filter(x=>x.id!==id);save();renderJournal()}
